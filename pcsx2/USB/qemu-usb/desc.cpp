@@ -432,6 +432,12 @@ int usb_desc_parse_config(const u8* data, int len, USBDescDevice& dev)
 	while (pos < len)
 	{
 		d = (USBDescriptor*)(data + pos);
+		// A zero length ends the list. Check it before reading the type, which
+		// would be past the end of a table that ends in a one-byte terminator.
+		if (d->bLength == 0)
+			break;
+		if (len - pos < 2 || d->bLength > len - pos)
+			return -1;
 		switch (d->bDescriptorType)
 		{
 			case USB_DT_CONFIG:
