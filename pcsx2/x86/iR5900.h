@@ -172,9 +172,18 @@ void eeRecompileCodeRC1(R5900FNPTR constcode, R5900FNPTR_INFO noconstcode, int x
 // rd = rt op sa
 void eeRecompileCodeRC2(R5900FNPTR constcode, R5900FNPTR_INFO noconstcode, int xmminfo);
 
+// With software float on, every recompiled FPU arithmetic op calls the
+// interpreter op instead, which computes the PS2Float result. The rest of the
+// EE stays recompiled.
 #define FPURECOMPILE_CONSTCODE(fn, xmminfo) \
 	void rec##fn(void) \
 	{ \
+		if (CHECK_FPU_SOFT) \
+		{ \
+			iFlushCall(FLUSH_INTERPRETER); \
+			xFastCall((void*)(uptr)R5900::Interpreter::OpcodeImpl::COP1::fn); \
+			return; \
+		} \
 		if (CHECK_FPU_FULL) \
 			eeFPURecompileCode(DOUBLE::rec##fn##_xmm, R5900::Interpreter::OpcodeImpl::COP1::fn, xmminfo); \
 		else \

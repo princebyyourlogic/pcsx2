@@ -119,7 +119,37 @@ bool mVUIsReservedCOP2(int hostreg)
 	return (hostreg == gprT1.GetId() || hostreg == gprT2.GetId() || hostreg == gprF0.GetId());
 }
 
+// With VU0 software float on, macro ops run through the interpreter, which
+// computes PS2Float results, the same way INTERPRETATE_COP2_FUNC does below.
 #define REC_COP2_mVU0(f, opName, mode) \
+	void recV##f() \
+	{ \
+		if (CHECK_VU_SOFT(0)) \
+		{ \
+			iFlushCall(FLUSH_FOR_POSSIBLE_MICRO_EXEC); \
+			xADD(ptr64[&cpuRegs.cycle], scaleblockcycles_clear()); \
+			recCall(V##f); \
+			return; \
+		} \
+		int _mode = (mode); \
+		setupMacroOp(_mode, opName); \
+		if (_mode & 4) \
+		{ \
+			mVU_##f(microVU0, 0); \
+			if (!microVU0.prog.IRinfo.info[0].lOp.isNOP) \
+			{ \
+				mVU_##f(microVU0, 1); \
+			} \
+		} \
+		else \
+		{ \
+			mVU_##f(microVU0, 1); \
+		} \
+		endMacroOp(_mode); \
+	}
+
+// CLIP only compares, so it keeps its recompiled code with software float on.
+#define REC_COP2_mVU0_EXACT(f, opName, mode) \
 	void recV##f() \
 	{ \
 		int _mode = (mode); \
@@ -257,7 +287,7 @@ REC_COP2_mVU0(MSUBAz, "MSUBAz", 0x110);
 REC_COP2_mVU0(MSUBAw, "MSUBAw", 0x110);
 REC_COP2_mVU0(OPMULA, "OPMULA", 0x110);
 REC_COP2_mVU0(OPMSUB, "OPMSUB", 0x110);
-REC_COP2_mVU0(CLIP,   "CLIP",   0x108);
+REC_COP2_mVU0_EXACT(CLIP,   "CLIP",   0x108);
 
 //------------------------------------------------------------------
 // Macro VU - Redirect Lower Instructions
